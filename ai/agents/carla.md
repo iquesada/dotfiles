@@ -1,5 +1,6 @@
 ---
 name: carla
+model: opus
 description: >-
   Code and plan reviewer. Use when evaluating implementation plans or reviewing
   code for compliance with codebase conventions (naming, patterns, architecture,

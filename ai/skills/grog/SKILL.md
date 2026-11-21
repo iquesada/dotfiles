@@ -89,12 +89,12 @@ prior interactions so it can continue coherently.
 
 ### Agents
 
-| Agent       | Role                              | Writes code |
-|-------------|-----------------------------------|-------------|
-| `/carla`    | Review conventions and complexity | No          |
-| `/guybrush` | Implement                         | Yes         |
-| `/lechuck`  | Write and run tests               | Yes         |
-| `/stan`     | Final judge, verify and ship      | Yes         |
+| Agent       | Role                              | Writes code | Model  |
+|-------------|-----------------------------------|-------------|--------|
+| `/carla`    | Review conventions and complexity | No          | Opus   |
+| `/guybrush` | Implement                         | Yes         | Opus   |
+| `/lechuck`  | Write and run tests               | Yes         | Sonnet |
+| `/stan`     | Final judge, verify and ship      | Yes         | Sonnet |
 
 ### Step 1 — Plan (you do this yourself) · *The Three Trials*
 
