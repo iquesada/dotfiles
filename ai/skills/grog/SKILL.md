@@ -92,6 +92,7 @@ prior interactions so it can continue coherently.
 | Agent       | Role                              | Writes code | Model  |
 |-------------|-----------------------------------|-------------|--------|
 | `/carla`    | Review conventions and complexity | No          | Opus   |
+| `/elaine`   | Review architecture               | No          | Opus   |
 | `/guybrush` | Implement                         | Yes         | Opus   |
 | `/lechuck`  | Write and run tests               | Yes         | Sonnet |
 | `/stan`     | Final judge, verify and ship      | Yes         | Sonnet |
@@ -110,22 +111,28 @@ prior interactions so it can continue coherently.
   review first
 
 ### Step 2 — Plan review · *Insult Swordfighting*
-Delegate the draft plan to `/carla`:
+Delegate the draft plan to `/carla` and `/elaine` **in parallel** (both
+`Agent` calls in one message):
 
-- Input: the draft plan from Step 1
+- Input: the draft plan from Step 1, to each
 - `/carla` checks the plan respects codebase architecture, patterns,
   logging/metrics conventions, and separation of concerns, and flags premature
   abstraction, unnecessary complexity, poor locality, and over-engineering
-- Wait for output: the review report
-- **Summarize** the report, then consider the feedback and revise the plan
+- `/elaine` checks the structure: boundaries, dependency direction, coupling,
+  contracts, testability, and decisions that are expensive to reverse
+- Wait for output: both review reports
+- **Summarize** each report, then consider the feedback and revise the plan
   accordingly (you do the revision yourself — you are the planner)
+- When they disagree (typically Elaine proposes an abstraction Carla calls
+  premature), decide yourself: keep the simpler option unless the abstraction
+  solves a problem this change actually has. Note the call for Step 3
 
 ### Step 3 — User approval · *The Governor's Seal*
 Present the **complete, final plan** to the user (not a diff or summary of
 revisions — the full plan with all feedback already incorporated):
 
 - Input: the whole plan as revised by you, plus a brief note on what Carla
-  flagged and what changed
+  and Elaine flagged, what changed, and how you settled any disagreement
 - Gate: do not proceed until the user approves
 - If the user requests changes, revise the plan yourself (skip re-review unless
   changes are major)
@@ -167,11 +174,12 @@ Delegate to `/lechuck`:
 - Gate: if the loop exceeds 3 iterations, stop and escalate to the user
 
 ### Step 7 — Final review · *The Voodoo Lady's Reading*
-Delegate to `/carla`:
+Delegate to `/carla` and `/elaine` **in parallel** (resume both):
 
-- Input: complete final state (implementation + tests)
-- Wait for output: the final review report
-- **Summarize** the final review and present the summary to the user —
+- Input: complete final state (implementation + tests); ask Elaine to focus on
+  where the implementation drifted from the architecture of the approved plan
+- Wait for output: both final review reports
+- **Summarize** both final reviews and present the summary to the user —
   remaining items are advisory, the user decides whether to address them before
   shipping
 
