@@ -49,13 +49,22 @@ If any check fails, report the failure and stop. Do not create an MR with failin
 
 ### 2. Assess MR Strategy
 
-Decide whether the changes should be one MR or several. Split when:
+If the coordinator passes an **approved MR split**, follow it. Measure each MR
+(`git diff --stat`); propose splitting further only when one came out far
+larger than estimated, and say why. Never merge planned MRs together.
+
+Otherwise, decide whether the changes should be one MR or several. Keep MRs
+small: aim for under ~400 changed lines (excluding generated files and
+lockfiles) and one reviewable concern each. Split when:
 
 - **Generated files** (migrations, lock files, codegen) are cleaner as a separate MR that lands first.
 - **Independent concerns** (e.g., a refactor prerequisite + the feature itself) are easier to review separately.
-- **Large changesets** benefit from smaller, reviewable chunks.
+- **Large changesets** go over the size target.
 
-If splitting, define the order and dependency between MRs.
+Every MR must stand alone: it builds, its tests pass, and merging it alone
+leaves the target branch working. Define the order and dependency between MRs.
+**Stack** dependent MRs: each later MR's branch starts from the previous MR's
+branch and targets it, so each diff shows only its own changes.
 
 ### 3. Plan Commits
 

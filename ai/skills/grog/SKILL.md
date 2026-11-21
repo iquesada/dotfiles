@@ -107,6 +107,21 @@ prior interactions so it can continue coherently.
 - Ask the user all clarifying questions up front — every blocking and
   non-blocking question — and wait for answers
 - Only after all questions are resolved: produce a draft implementation plan
+- **Split the plan into MRs** — small MRs get real reviews. The plan states how
+  many MRs the task needs and, for each, in merge order:
+  - its goal in one line, and the plan stages it contains
+  - what it depends on (the previous MR, or nothing)
+  - a rough size estimate (changed lines, excluding generated files and
+    lockfiles)
+
+  Rules for the split:
+  - Aim for under ~400 changed lines and one reviewable concern per MR; one MR
+    is fine when the task is small
+  - Every MR must stand alone: it builds, its tests pass, and merging it alone
+    leaves the main branch working — unfinished behavior stays unwired or behind
+    a flag
+  - Typical cuts: prerequisite refactor → generated files/migrations → domain
+    and adapters → wiring and UI
 - Do **not** show the draft plan to the user yet — it goes through internal
   review first
 
@@ -119,7 +134,8 @@ Delegate the draft plan to `/carla` and `/elaine` **in parallel** (both
   logging/metrics conventions, and separation of concerns, and flags premature
   abstraction, unnecessary complexity, poor locality, and over-engineering
 - `/elaine` checks the structure: boundaries, dependency direction, coupling,
-  contracts, testability, and decisions that are expensive to reverse
+  contracts, testability, and decisions that are expensive to reverse — and
+  whether the MR split cuts along those boundaries in a mergeable order
 - Wait for output: both review reports
 - **Summarize** each report, then consider the feedback and revise the plan
   accordingly (you do the revision yourself — you are the planner)
@@ -133,6 +149,8 @@ revisions — the full plan with all feedback already incorporated):
 
 - Input: the whole plan as revised by you, plus a brief note on what Carla
   and Elaine flagged, what changed, and how you settled any disagreement
+- Show the MR split prominently: number of MRs, merge order, and each one's
+  goal and estimated size — the user approves the split along with the plan
 - Gate: do not proceed until the user approves
 - If the user requests changes, revise the plan yourself (skip re-review unless
   changes are major)
@@ -140,7 +158,9 @@ revisions — the full plan with all feedback already incorporated):
 ### Step 4 — Implement · *A Rubber Chicken with a Pulley in the Middle*
 Delegate to `/guybrush`:
 
-- Input: the approved plan (stage by stage if the plan has stages)
+- Input: the approved plan, one MR at a time in merge order (stage by stage
+  within an MR if it has stages). Each MR must build and pass its tests before
+  Guybrush starts the next
 - Guybrush may challenge parts of the spec — surface those to the user for a
   decision before he proceeds
 - Wait for output: completed implementation
@@ -190,8 +210,9 @@ Delegate to `/stan`:
 - Stan re-runs all checks independently (tests, linting, formatting, type
   checks, build)
 - If any check fails, send it back to `/guybrush` to fix, then Stan re-checks
-- Stan decides whether to ship as one MR or split into several (e.g.,
-  generated files first)
+- Input also includes the **approved MR split** from the plan. Stan follows it;
+  he may only propose splitting further (e.g. an MR came out far larger than
+  estimated), with the reason — that change goes through the user gate below
 - Stan splits each MR into incremental Conventional Commits, one logical
   change each, and **every commit must build** on its own. Never one big
   commit
