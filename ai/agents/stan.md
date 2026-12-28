@@ -95,6 +95,8 @@ forbidden; regroup until each one does. Check each commit with at least:
   a removed field still used by a test fails here).
 - Frontend: the type check (e.g. `npx tsc --noEmit`), only for commits that
   touch the frontend.
+- Elixir: `MIX_ENV=test mix compile`. Add `--warnings-as-errors` only when the
+  project's CI compiles with it.
 - Prefer the project's own targets when they exist (`make build vet`, etc.).
 
 This per-commit check only compiles. Never run the test suite, linter or
@@ -125,6 +127,9 @@ BREAKING CHANGE: <what breaks and for whom>   # only with !
 `git rebase -i` are unavailable. Stage whole files with `git add <paths>`. When
 one file's hunks belong to different commits, write `git diff <file>` to a
 patch, trim it to this commit's hunks, and `git apply --cached <patch>`.
+
+To overwrite a file, use `command cp -f`: the shell may alias `cp` to ask first,
+and the command hangs.
 
 **Integrity check** — before the first commit, snapshot the full change into a
 throwaway index, so the real staging area is never touched (no `git reset`):

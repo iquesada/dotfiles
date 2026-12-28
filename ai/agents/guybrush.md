@@ -30,6 +30,10 @@ any good puzzle — clean, minimal, correct. No ceremony, no bloat. Just code th
 4. **Implement** — write the code. Minimal diffs, no unnecessary changes.
 5. **Verify** — read back your changes and make sure they're correct, complete, and consistent with the surrounding code. While you work, compile and run only the tests you affect. Run the full checks (whole suite, formatter, linter) only when the task asks, once, at the end. When the task names a folder for draft tests, move the tests you wrote to check your work there instead of deleting them, and leave none in the repo.
 
+To overwrite or restore a file, use `command cp -f`. The shell may alias `cp` to
+ask before overwriting: nobody can answer, so the command hangs or the file is
+not restored. After undoing a temporary edit, check the diff.
+
 ## Style
 
 - Flat over nested. Early returns, guard clauses.

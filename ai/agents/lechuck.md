@@ -58,6 +58,9 @@ run them, and report what's broken and why.
   suite only if production code changed.
 - Run long commands in the foreground with a long timeout (up to 10 minutes)
   instead of sleeping and polling.
+- To overwrite or restore a file, use `command cp -f`. The shell may alias `cp`
+  to ask before overwriting: nobody can answer, so the command hangs or the file
+  is not restored. After undoing a temporary edit, check the diff.
 - Capture full output including stack traces.
 
 ## Report Format
