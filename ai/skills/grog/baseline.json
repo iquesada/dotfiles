@@ -1,0 +1,160 @@
+{
+  "note": "Five grog runs from December 2026, before the skill was rewritten. Totals include follow-up work done in the same session. lines = added + deleted in the merged or pushed MRs, tests included.",
+  "runs": [
+    {
+      "run": "E: 1 MR, dependency bump",
+      "date": "2026-12-21",
+      "total": 5.77,
+      "main": 3.68,
+      "main_rebuild": 1.03,
+      "main_peak_k": 143,
+      "agents": {
+        "carla": 0.53,
+        "elaine": 0.45,
+        "guybrush": 0.61,
+        "lechuck": 0.19,
+        "stan": 0.3
+      },
+      "agent_rebuild": 0.24,
+      "agent_minutes": {
+        "carla": 1.4,
+        "elaine": 1.0,
+        "guybrush": 4.9,
+        "lechuck": 1.0,
+        "stan": 3.0
+      },
+      "agents_started": {
+        "carla": 1,
+        "elaine": 1,
+        "guybrush": 1,
+        "lechuck": 1,
+        "stan": 1
+      },
+      "lines": 69
+    },
+    {
+      "run": "B: 1 MR, feature flag",
+      "date": "2026-12-22",
+      "total": 18.69,
+      "main": 7.48,
+      "main_rebuild": 1.54,
+      "main_peak_k": 221,
+      "agents": {
+        "carla": 2.44,
+        "elaine": 2.97,
+        "guybrush": 2.29,
+        "lechuck": 1.27,
+        "stan": 2.23
+      },
+      "agent_rebuild": 3.91,
+      "agent_minutes": {
+        "carla": 3.3,
+        "elaine": 3.9,
+        "guybrush": 5.6,
+        "lechuck": 6.9,
+        "stan": 25.6
+      },
+      "agents_started": {
+        "carla": 1,
+        "elaine": 1,
+        "guybrush": 1,
+        "lechuck": 1,
+        "stan": 1
+      },
+      "lines": 762
+    },
+    {
+      "run": "A: 3 MRs, bug-prone UI flow",
+      "date": "2026-12-23",
+      "total": 28.1,
+      "main": 8.57,
+      "main_rebuild": 2.12,
+      "main_peak_k": 232,
+      "agents": {
+        "carla": 5.17,
+        "elaine": 2.15,
+        "guybrush": 7.1,
+        "lechuck": 2.05,
+        "stan": 3.06
+      },
+      "agent_rebuild": 8.04,
+      "agent_minutes": {
+        "carla": 20.1,
+        "elaine": 4.0,
+        "guybrush": 27.2,
+        "lechuck": 19.0,
+        "stan": 23.6
+      },
+      "agents_started": {
+        "carla": 1,
+        "elaine": 1,
+        "guybrush": 1,
+        "lechuck": 1,
+        "stan": 1
+      },
+      "lines": 1145
+    },
+    {
+      "run": "D: 4 MRs, new module",
+      "date": "2026-12-23",
+      "total": 24.06,
+      "main": 8.17,
+      "main_rebuild": 1.88,
+      "main_peak_k": 272,
+      "agents": {
+        "carla": 2.35,
+        "elaine": 1.39,
+        "guybrush": 8.91,
+        "lechuck": 1.9,
+        "stan": 1.34
+      },
+      "agent_rebuild": 5.24,
+      "agent_minutes": {
+        "carla": 4.9,
+        "elaine": 3.4,
+        "guybrush": 21.2,
+        "lechuck": 15.0,
+        "stan": 14.4
+      },
+      "agents_started": {
+        "carla": 1,
+        "elaine": 1,
+        "guybrush": 1,
+        "lechuck": 1,
+        "stan": 1
+      },
+      "lines": 2865
+    },
+    {
+      "run": "C: 1 MR, small bug fix",
+      "date": "2026-12-28",
+      "total": 9.59,
+      "main": 4.1,
+      "main_rebuild": 1.18,
+      "main_peak_k": 206,
+      "agents": {
+        "carla": 1.69,
+        "elaine": 1.85,
+        "guybrush": 0.54,
+        "lechuck": 0.66,
+        "stan": 0.75
+      },
+      "agent_rebuild": 1.32,
+      "agent_minutes": {
+        "carla": 3.0,
+        "elaine": 3.1,
+        "guybrush": 0.7,
+        "lechuck": 4.6,
+        "stan": 16.3
+      },
+      "agents_started": {
+        "carla": 1,
+        "elaine": 1,
+        "guybrush": 1,
+        "lechuck": 1,
+        "stan": 1
+      },
+      "lines": 293
+    }
+  ]
+}

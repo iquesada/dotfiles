@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Measure grog runs from Claude Code transcripts, in any project on this machine.
+
+  measure.py                      every run found, plus the baseline
+  measure.py --since 2026-12-29   only runs started on or after that date
+  measure.py --project NAME       only projects whose folder name contains NAME
+  measure.py --json               machine-readable output
+
+A run starts at each /grog command and includes everything after it in the same
+session, follow-up chat too. Dollars are API list prices, used as a common unit;
+a subscription is not billed this way. Compare runs of similar size: divide the
+cost by the changed lines (added + deleted, tests included) of the run's MRs.
+"""
+import argparse
+import json
+import sys
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+
+# USD per million tokens, checked 2026-12-28:
+# input, 5m cache write, 1h cache write, cache read, output
+PRICES = {"opus": (4, 5, 8, 0.20, 20), "sonnet": (2, 2.5, 4, 0.10, 10)}
+AGENTS = ("carla", "elaine", "guybrush", "lechuck", "stan")
+REBUILD_MIN = 15_000  # smaller cache misses are noise
+COMMAND = "<command-name>/grog</command-name>"
+
+
+def load(path):
+    rows = []
+    for line in path.open(errors="replace"):
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if row.get("type") in ("user", "assistant") and "timestamp" in row:
+            row["t"] = datetime.fromisoformat(row["timestamp"].replace("Z", "+00:00")).timestamp()
+            rows.append(row)
+    return rows
+
+
+def content(row):
+    return row.get("message", {}).get("content")
+
+
+def is_command(row):
+    c = content(row)
+    return row["type"] == "user" and isinstance(c, str) and COMMAND in c
+
+
+def is_tool_result(row):
+    c = content(row)
+    return isinstance(c, list) and any(b.get("type") == "tool_result" for b in c)
+
+
+def measure(rows, unpriced):
+    """Cost, cost of rebuilding expired caches, busy minutes and peak context."""
+    calls = {}
+    for r in rows:
+        m = r["message"]
+        if r["type"] == "assistant" and m.get("model") != "<synthetic>" and m.get("usage"):
+            calls.setdefault(m["id"], {"model": m["model"]})["usage"] = m["usage"]
+    cost = rebuild = peak = previous = 0
+    for call in calls.values():
+        u = call["usage"]
+        price = next((p for name, p in PRICES.items() if name in call["model"]), None)
+        if not price:
+            unpriced.add(call["model"])
+            price = (0,) * 5
+        split = u.get("cache_creation") or {}
+        w1 = split.get("ephemeral_1h_input_tokens", 0)
+        w5 = u.get("cache_creation_input_tokens", 0) - w1
+        read = u.get("cache_read_input_tokens", 0)
+        fresh = u.get("input_tokens", 0)
+        cost += fresh * price[0] + w5 * price[1] + w1 * price[2] + read * price[3]
+        cost += u.get("output_tokens", 0) * price[4]
+        lost = min(previous - read, w1 + w5)
+        if lost > REBUILD_MIN:
+            rebuild += lost * price[2 if w1 else 1]
+        previous = fresh + w5 + w1 + read
+        peak = max(peak, previous)
+    # Time before a new message is waiting, not work.
+    busy = sum(b["t"] - a["t"] for a, b in zip(rows, rows[1:])
+               if b["type"] == "assistant" or is_tool_result(b))
+    return {"cost": cost / 1e6, "rebuild": rebuild / 1e6, "minutes": busy / 60, "peak": peak}
+
+
+def runs_in(session, unpriced):
+    if COMMAND not in session.read_text(errors="replace"):
+        return
+    rows = load(session)
+    starts = [i for i, r in enumerate(rows) if is_command(r)]
+    if not starts:
+        return
+    agents = []
+    for meta in (session.with_suffix("") / "subagents").glob("*.meta.json"):
+        log = meta.with_name(meta.name.replace(".meta.json", ".jsonl"))
+        sub = load(log) if log.exists() else []
+        if sub:
+            agents.append((json.loads(meta.read_text()).get("agentType"), sub))
+    for i, end in zip(starts, starts[1:] + [len(rows)]):
+        t0 = rows[i]["t"]
+        t1 = rows[end]["t"] if end < len(rows) else float("inf")
+        text = content(rows[i])
+        args = text.split("<command-args>")[-1].split("</command-args>")[0] if "<command-args>" in text else ""
+        main = measure(rows[i:end], unpriced)
+        cost, minutes, started = Counter(), Counter(), Counter()
+        rebuild = 0
+        for name, sub in agents:
+            if t0 <= sub[0]["t"] < t1:
+                name = name if name in AGENTS else "other"
+                m = measure(sub, unpriced)
+                cost[name] += m["cost"]
+                minutes[name] += m["minutes"]
+                started[name] += 1
+                rebuild += m["rebuild"]
+        yield {
+            "run": f"{session.parent.name.split('-Projects-')[-1]} {args}".strip()[:40],
+            "date": datetime.fromtimestamp(t0).strftime("%Y-%m-%d"),
+            "total": round(main["cost"] + sum(cost.values()), 2),
+            "main": round(main["cost"], 2),
+            "main_rebuild": round(main["rebuild"], 2),
+            "main_peak_k": round(main["peak"] / 1e3),
+            "agents": {k: round(v, 2) for k, v in sorted(cost.items())},
+            "agent_rebuild": round(rebuild, 2),
+            "agent_minutes": {k: round(v, 1) for k, v in sorted(minutes.items())},
+            "agents_started": dict(sorted(started.items())),
+        }
+
+
+def show(title, runs):
+    print(f"\n{title}")
+    if not runs:
+        print("  no runs")
+        return
+    print(f"  {'run':40} {'date':10} {'total':>7} {'main':>6} {'agents':>6} {'rebuilt':>7} "
+          f"{'agent min':>9} {'Stan':>5} {'lines':>6} {'$/100 lines':>11}")
+    for r in runs:
+        minutes = sum(r["agent_minutes"].values())
+        stan = r["agent_minutes"].get("stan", 0) / minutes if minutes else 0
+        lines = r.get("lines")
+        per = f"{100 * r['total'] / lines:.2f}" if lines else "-"
+        print(f"  {r['run']:40} {r['date']:10} {r['total']:7.2f} {r['main']:6.2f} "
+              f"{sum(r['agents'].values()):6.2f} {r['agent_rebuild'] + r['main_rebuild']:7.2f} "
+              f"{minutes:9.0f} {stan:5.0%} {lines or '-':>6} {per:>11}")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--since", default="", metavar="YYYY-MM-DD")
+    p.add_argument("--project", default="")
+    p.add_argument("--json", action="store_true")
+    a = p.parse_args()
+    unpriced = set()
+    runs = [r for s in (Path.home() / ".claude/projects").glob("*/*.jsonl")
+            if a.project in s.parent.name for r in runs_in(s, unpriced) if r["date"] >= a.since]
+    runs.sort(key=lambda r: r["date"])
+    if a.json:
+        print(json.dumps(runs, indent=2))
+    else:
+        baseline = Path(__file__).resolve().with_name("baseline.json")
+        if baseline.exists():
+            show("Baseline (before the December 2026 rewrite)", json.loads(baseline.read_text())["runs"])
+        show("Runs found", runs)
+    if unpriced:
+        print(f"No price for {', '.join(sorted(unpriced))}: counted as $0. Add it to PRICES.", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
