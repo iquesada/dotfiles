@@ -1,6 +1,7 @@
 ---
 name: lechuck
 model: sonnet
+effort: medium
 description: >-
   Test writer. Use when you have a plan and its implementation and need tests
   written, executed, and failures diagnosed. Covers relevant scenarios, runs the

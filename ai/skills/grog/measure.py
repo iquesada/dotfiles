@@ -10,9 +10,15 @@ A run starts at each /grog command and includes everything after it in the same
 session, follow-up chat too. Dollars are API list prices, used as a common unit;
 a subscription is not billed this way. Compare runs of similar size: divide the
 cost by the changed lines (added + deleted, tests included) of the run's MRs.
+Compare runs at the same effort too: the effort column shows the coordinator's,
+then the agents' if it differs.
+
+"to MR" is the minutes from /grog until the first MR is open, and "waiting" is how
+many of those passed with nothing running until the user answered.
 """
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from datetime import datetime
@@ -24,6 +30,8 @@ PRICES = {"opus": (4, 5, 8, 0.20, 20), "sonnet": (2, 2.5, 4, 0.10, 10)}
 AGENTS = ("carla", "elaine", "guybrush", "lechuck", "stan")
 REBUILD_MIN = 15_000  # smaller cache misses are noise
 COMMAND = "<command-name>/grog</command-name>"
+CREATE = re.compile(r"\b(glab mr|gh pr) create\b")
+MR_URL = re.compile(r"/(merge_requests|pull)/\d+")
 
 
 def load(path):
@@ -51,6 +59,40 @@ def is_command(row):
 def is_tool_result(row):
     c = content(row)
     return isinstance(c, list) and any(b.get("type") == "tool_result" for b in c)
+
+
+def is_user(row):
+    """A message the user sent, not a tool result, notification or agent report."""
+    return row["type"] == "user" and (row.get("origin") or {}).get("kind") == "human"
+
+
+def efforts(rows):
+    return {r["effort"] for r in rows if r["type"] == "assistant" and r.get("effort")}
+
+
+def first_mr(logs):
+    """When the first MR was opened: a create command that answered with its URL."""
+    opened = []
+    for rows in logs:
+        creating = set()
+        for r in rows:
+            for b in content(r) if isinstance(content(r), list) else ():
+                if b.get("type") == "tool_use":
+                    command = str(b["input"].get("command", ""))
+                    # A heredoc only writes the command into the ship file.
+                    if CREATE.search(command) and "<<" not in command:
+                        creating.add(b["id"])
+                elif b.get("type") == "tool_result" and b.get("tool_use_id") in creating:
+                    if MR_URL.search(json.dumps(b.get("content"))):
+                        opened.append(r["t"])
+    return min(opened, default=None)
+
+
+def waiting(rows, logs, until):
+    """Seconds with nothing running before each user message sent up to `until`."""
+    times = sorted(r["t"] for log in [rows, *logs] for r in log)
+    asked = [r["t"] for r in rows[1:] if is_user(r) and r["t"] <= until]
+    return sum(t - max((x for x in times if x < t), default=t) for t in asked)
 
 
 def measure(rows, unpriced):
@@ -106,6 +148,7 @@ def runs_in(session, unpriced):
         main = measure(rows[i:end], unpriced)
         cost, minutes, started = Counter(), Counter(), Counter()
         rebuild = 0
+        logs = []
         for name, sub in agents:
             if t0 <= sub[0]["t"] < t1:
                 name = name if name in AGENTS else "other"
@@ -114,6 +157,9 @@ def runs_in(session, unpriced):
                 minutes[name] += m["minutes"]
                 started[name] += 1
                 rebuild += m["rebuild"]
+                logs.append(sub)
+        opened = first_mr([rows[i:end], *logs])
+        effort = ["+".join(sorted(e)) for e in (efforts(rows[i:end]), set().union(*map(efforts, logs))) if e]
         yield {
             "run": f"{session.parent.name.split('-Projects-')[-1]} {args}".strip()[:40],
             "date": datetime.fromtimestamp(t0).strftime("%Y-%m-%d"),
@@ -125,6 +171,9 @@ def runs_in(session, unpriced):
             "agent_rebuild": round(rebuild, 2),
             "agent_minutes": {k: round(v, 1) for k, v in sorted(minutes.items())},
             "agents_started": dict(sorted(started.items())),
+            "effort": "/".join(dict.fromkeys(effort)),
+            "to_mr_minutes": opened and round((opened - t0) / 60),
+            "waiting_minutes": opened and round(waiting(rows[i:end], logs, opened) / 60),
         }
 
 
@@ -133,16 +182,17 @@ def show(title, runs):
     if not runs:
         print("  no runs")
         return
-    print(f"  {'run':40} {'date':10} {'total':>7} {'main':>6} {'agents':>6} {'rebuilt':>7} "
-          f"{'agent min':>9} {'Stan':>5} {'lines':>6} {'$/100 lines':>11}")
+    print(f"  {'run':34} {'date':10} {'effort':11} {'total':>6} {'main':>5} {'agents':>6} {'rebuilt':>7} "
+          f"{'agent min':>9} {'Stan':>4} {'to MR':>5} {'waiting':>7} {'lines':>5} {'$/100 lines':>11}")
     for r in runs:
         minutes = sum(r["agent_minutes"].values())
         stan = r["agent_minutes"].get("stan", 0) / minutes if minutes else 0
         lines = r.get("lines")
         per = f"{100 * r['total'] / lines:.2f}" if lines else "-"
-        print(f"  {r['run']:40} {r['date']:10} {r['total']:7.2f} {r['main']:6.2f} "
+        to_mr, waited = (("-" if r.get(k) is None else r[k]) for k in ("to_mr_minutes", "waiting_minutes"))
+        print(f"  {r['run']:34} {r['date']:10} {r.get('effort') or '-':11} {r['total']:6.2f} {r['main']:5.2f} "
               f"{sum(r['agents'].values()):6.2f} {r['agent_rebuild'] + r['main_rebuild']:7.2f} "
-              f"{minutes:9.0f} {stan:5.0%} {lines or '-':>6} {per:>11}")
+              f"{minutes:9.0f} {stan:4.0%} {to_mr:>5} {waited:>7} {lines or '-':>5} {per:>11}")
 
 
 def main():

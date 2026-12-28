@@ -1,6 +1,7 @@
 ---
 name: elaine
 model: opus
+effort: medium
 description: >-
   Architecture reviewer. Use when evaluating implementation plans or reviewing
   code for structural soundness — boundaries, coupling, cohesion, dependency

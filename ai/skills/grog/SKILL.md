@@ -120,15 +120,29 @@ what it depends on, and a rough size (without generated files and lockfiles).
 
 ## Small lane
 
-1. **Approval** · *The Governor's Seal*. Show the user the full plan and wait
-   for a yes.
+There is one approval, and it covers shipping too.
+
+1. **Approval** · *The Governor's Seal*. Add a shipping part to `plan.md`: branch
+   and target, each commit message with its production files, MR title, labels,
+   any issue status to change, and test failures that already exist. Show the user
+   the full plan. Say plainly that a yes also approves the commits, the push and
+   opening the MR, and that they will read the MR description once it is open. If
+   they want to see it first, ship with Step 7.
 2. **Implement** · *A Rubber Chicken with a Pulley in the Middle*. `/guybrush`
    writes the code **and its tests**, proves that a regression test fails
-   without the fix, and runs the full checks once at the end.
+   without the fix, runs the full checks once at the end, and reports every
+   deviation from the plan.
 3. **Review** · *Rematch with the Sword Master*. `/carla` reviews code and tests
    in one pass. Guybrush fixes what needs action and re-runs the affected tests.
    Ask Carla again only if she had a Major finding.
-4. **Ship**: Step 7 below.
+4. **Ship** · *Stan's Previously Owned Vessels*. Launch one `/stan` that plans and
+   ships in the same turn. Give him the plan, the latest full check result and the
+   user's reply, quoted verbatim:
+   `Combined turn. User approved plan.md, shipping part included. Their reply, verbatim: "<reply>".`
+
+The approval no longer covers shipping when the behavior or scope differs from the
+approved plan, the lane changes, the branch, commit messages or MR title must
+change, or a check is newly red. Then use Step 7, with its own approval.
 
 ## Full lane
 
@@ -158,19 +172,26 @@ yourself. Review it again only if the changes are major.
 One new `/guybrush` per MR, in merge order. Each MR must compile and pass the
 existing tests it affects before the next one starts. He moves any tests he wrote
 to check his work into `mr<N>-draft-tests/` instead of deleting them. If Guybrush
-challenges the spec, take the decision to the user before he continues.
+challenges the spec, take the decision to the user before he continues. He
+reports every deviation from the plan, or says that there is none.
 
 ### Step 5 — Review and test in parallel · *Rematch with the Sword Master*
 
-When all the MRs are implemented, launch these **in one message**:
+When all the MRs are implemented:
 
-- `/carla`: compliance and complexity of the production patches.
-- `/elaine`: where the implementation drifted from the approved plan.
-- `/lechuck`: writes the tests for each MR, starting from the draft tests, and
-  runs only the new and affected tests, on the whole stack. He changes test files
-  only, so he does not disturb the reviewers.
+- `/lechuck` writes the tests for each MR, starting from the draft tests, and runs
+  only the new and affected tests, on the whole stack. He changes test files only,
+  so he does not disturb the reviewers.
+- `/carla` reviews compliance, complexity, and anything missing, extra or different
+  from the approved plan.
+  - **Several MRs**: launch her with LeChuck, **in one message**, on the production
+    patches. She sees the tests in Step 6.
+  - **One MR**: launch her when LeChuck is done, on code and tests in one pass.
+- `/elaine` only when Guybrush reports a deviation that changes a boundary, a
+  dependency, a contract, stored data or the MR split. Launch her with LeChuck, on
+  that deviation alone.
 
-Wait for all three. Nobody edits production code while LeChuck runs tests.
+Wait for all of them. Nobody edits production code while LeChuck runs tests.
 
 ### Step 6 — Fix round · *I Can Hold My Breath for Ten Minutes!*
 
@@ -186,15 +207,16 @@ Wait for all three. Nobody edits production code while LeChuck runs tests.
      touches pass.
    - **The final state**: whole test suite, formatter and linter.
 
-If there was nothing to fix, skip 2 and 3. No earlier prompt may ask for the full
-suite or for a check of each MR: CI runs both on every MR anyway.
+If there was nothing to fix, skip 2 and 3. With one MR, Carla has already reviewed
+the tests: skip 3 and 4 unless she had a Major finding. No earlier prompt may ask
+for the full suite or for a check of each MR: CI runs both on every MR anyway.
 
 If a final check fails, fix it and repeat only the check that failed. Repeat the
 whole suite only if production code changed. Go back to Carla only when a new
 production fix is more than a few lines. After 3 failed attempts, stop and give
 the user the unresolved issues.
 
-## Step 7 — Ship (both lanes) · *Stan's Previously Owned Vessels*
+## Step 7 — Ship with its own approval · *Stan's Previously Owned Vessels*
 
 Stan plans and ships. He does **not** re-run the checks: pass him the latest full
 check result, and leave slow analysis such as dialyzer to CI.
@@ -220,7 +242,8 @@ job log and send the cause to Guybrush.
    questions, and post-merge actions. It must make sense without this session or
    its scratchpad.
 2. Give the user the MR URLs in merge order, one paragraph on what was delivered,
-   deferred items, and post-merge actions.
+   deferred items, and post-merge actions. In the small lane, also show the MR
+   description from `ship.md` in full: they have not read it yet.
 3. Tell them to use a new session for follow-ups (review comments, CI failures,
    the next issue): `/grog <handoff path> <request>`. Reopening this one hours
    later reloads its whole history.
