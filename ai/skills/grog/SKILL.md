@@ -89,8 +89,13 @@ run. With a handoff file, read it and start at the step the request needs.
 1. Explore the codebase.
 2. Challenge vague, contradictory or badly scoped requirements. Ask every
    question up front and wait for the answers.
-3. Write `plan.md`.
-4. Choose the lane:
+3. If the change needs generated code (API clients, mocks, schemas), first run the
+   project's generator on the unchanged base commit, in a throwaway worktree. If
+   it fails, or changes files on its own, tell the user now, with the fix if you
+   know it. Don't update installed tools yourself. Put the command that works in
+   the plan.
+4. Write `plan.md`.
+5. Choose the lane:
 
 **Small lane**, only when all of these are true:
 - One MR, with under ~100 changed lines of production code.
