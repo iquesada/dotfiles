@@ -57,6 +57,11 @@ run them, and report what's broken and why.
   repeats this before CI, so report the exact commands and results.
 - If a final check fails, repeat only that check after the fix. Repeat the whole
   suite only if production code changed.
+- If a failing test looks unrelated to the change, don't repeat the whole suite.
+  Re-run that test file with the same seed, and run it once on the base commit in
+  a throwaway worktree. If it fails there too, or passes on the re-run, and it
+  doesn't touch the changed code, report it as unrelated or flaky, with both
+  results, and move on.
 - Run long commands in the foreground with a long timeout (up to 10 minutes)
   instead of sleeping and polling.
 - To overwrite or restore a file, use `command cp -f`. The shell may alias `cp`

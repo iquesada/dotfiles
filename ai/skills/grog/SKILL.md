@@ -217,9 +217,11 @@ the tests: skip 3 and 4 unless she had a Major finding. No earlier prompt may as
 for the full suite or for a check of each MR: CI runs both on every MR anyway.
 
 If a final check fails, fix it and repeat only the check that failed. Repeat the
-whole suite only if production code changed. Go back to Carla only when a new
-production fix is more than a few lines. After 3 failed attempts, stop and give
-the user the unresolved issues.
+whole suite only if production code changed, not because an unrelated test is
+flaky: LeChuck re-runs that test alone, checks it once on the base commit, and
+reports it. Put it in the MR description, since CI may hit it too. Go back to
+Carla only when a new production fix is more than a few lines. After 3 failed
+attempts, stop and give the user the unresolved issues.
 
 ## Step 7 — Ship with its own approval · *Stan's Previously Owned Vessels*
 

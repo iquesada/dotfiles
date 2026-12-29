@@ -30,6 +30,7 @@ PRICES = {"opus": (4, 5, 8, 0.20, 20), "sonnet": (2, 2.5, 4, 0.10, 10)}
 AGENTS = ("carla", "elaine", "guybrush", "lechuck", "stan")
 REBUILD_MIN = 15_000  # smaller cache misses are noise
 COMMAND = "<command-name>/grog</command-name>"
+LOADED = "/skills/grog"
 CREATE = re.compile(r"\b(glab mr|gh pr) create\b")
 MR_URL = re.compile(r"/(merge_requests|pull)/\d+")
 
@@ -54,6 +55,19 @@ def content(row):
 def is_command(row):
     c = content(row)
     return row["type"] == "user" and isinstance(c, str) and COMMAND in c
+
+
+def skill_args(rows, i):
+    """The arguments if row i is Claude loading the skill itself, else None."""
+    c = content(rows[i])
+    if rows[i]["type"] != "assistant" or not isinstance(c, list):
+        return None
+    for b in c:
+        if b.get("type") == "tool_use" and b.get("name") == "Skill" and b["input"].get("skill") == "grog":
+            # A refused call never loads the skill's text.
+            if any(LOADED in json.dumps(content(r)) for r in rows[i + 1:i + 6]):
+                return b["input"].get("args") or ""
+    return None
 
 
 def is_tool_result(row):
@@ -128,29 +142,35 @@ def measure(rows, unpriced):
 
 
 def runs_in(session, unpriced):
-    if COMMAND not in session.read_text(errors="replace"):
+    if LOADED not in session.read_text(errors="replace"):
         return
     rows = load(session)
-    starts = [i for i, r in enumerate(rows) if is_command(r)]
+    starts = {}
+    for i, r in enumerate(rows):
+        if is_command(r):
+            text = content(r)
+            starts[i] = text.split("<command-args>")[-1].split("</command-args>")[0] if "<command-args>" in text else ""
+        elif (args := skill_args(rows, i)) is not None:
+            starts[i] = args
     if not starts:
         return
     agents = []
     for meta in (session.with_suffix("") / "subagents").glob("*.meta.json"):
         log = meta.with_name(meta.name.replace(".meta.json", ".jsonl"))
         sub = load(log) if log.exists() else []
-        if sub:
-            agents.append((json.loads(meta.read_text()).get("agentType"), sub))
-    for i, end in zip(starts, starts[1:] + [len(rows)]):
+        # The first rows can carry the time of an earlier message, so go by the first reply.
+        began = next((r["t"] for r in sub if r["type"] == "assistant"), None)
+        if began:
+            agents.append((json.loads(meta.read_text()).get("agentType"), began, sub))
+    for i, end in zip(starts, [*starts][1:] + [len(rows)]):
         t0 = rows[i]["t"]
         t1 = rows[end]["t"] if end < len(rows) else float("inf")
-        text = content(rows[i])
-        args = text.split("<command-args>")[-1].split("</command-args>")[0] if "<command-args>" in text else ""
         main = measure(rows[i:end], unpriced)
         cost, minutes, started = Counter(), Counter(), Counter()
         rebuild = 0
         logs = []
-        for name, sub in agents:
-            if t0 <= sub[0]["t"] < t1:
+        for name, began, sub in agents:
+            if t0 <= began < t1:
                 name = name if name in AGENTS else "other"
                 m = measure(sub, unpriced)
                 cost[name] += m["cost"]
@@ -161,7 +181,7 @@ def runs_in(session, unpriced):
         opened = first_mr([rows[i:end], *logs])
         effort = ["+".join(sorted(e)) for e in (efforts(rows[i:end]), set().union(*map(efforts, logs))) if e]
         yield {
-            "run": f"{session.parent.name.split('-Projects-')[-1]} {args}".strip()[:40],
+            "run": f"{session.parent.name.split('-Projects-')[-1]} {starts[i]}".strip()[:40],
             "date": datetime.fromtimestamp(t0).strftime("%Y-%m-%d"),
             "total": round(main["cost"] + sum(cost.values()), 2),
             "main": round(main["cost"], 2),
