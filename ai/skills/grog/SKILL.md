@@ -66,6 +66,9 @@ Every prompt you send must:
 - Name the `SKILL.md` path of a language or project skill the agent should
   follow. Agents don't see the skill list.
 
+To overwrite a file yourself, use `command cp -f`: the shell may alias `cp` to ask
+first, and the command then hangs.
+
 ### Keep your own context small
 
 - Do not re-read code or diffs that a reviewer covers. After Guybrush reports,
